@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+
+{% block title %}Predict Emotion - Emo Bot{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Main Prediction Form -->
+    <div class="col-lg-8">
+        <div class="card shadow-lg">
+            <div class="card-header">
+                <i class="fas fa-magic"></i> Emotion Predictor
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="mb-4">
+                        <label for="id_text" class="form-label">✨ What's on your mind?</label>
+                        <textarea class="form-control form-control-lg" id="id_text" name="text" placeholder="Type something to let us analyze your emotion..." rows="5" required></textarea>
+                        <small class="form-text text-muted d-block mt-2">
+                            Share a thought, feeling, or sentence and let our AI detect the emotion!
+                        </small>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        <i class="fas fa-brain"></i> Analyze Emotion
+                    </button>
+                </form>
+
+                <!-- Prediction Result -->
+                {% if prediction %}
+                <div class="mt-5">
+                    <div class="alert alert-success border-0" role="alert" style="animation: slideUp 0.6s ease-out;">
+                        <div class="d-flex align-items-center mb-3">
+                            <i class="fas fa-check-circle fs-5" style="color: #27AE60;"></i>
+                            <h5 class="ms-3 mb-0">✓ Prediction Complete</h5>
+                        </div>
+                        <hr style="opacity: 0.3;">
+                        
+                        <div class="row mt-3">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted"><small>Input Text</small></label>
+                                <p class="fs-6">{{ prediction.text }}</p>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted"><small>Detected Emotion</small></label>
+                                <p><span class="emotion-badge emotion-{{ prediction.prediction }}">
+                                    {{ prediction.get_prediction_display }}
+                                </span></p>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted"><small>Confidence Score</small></label>
+                                <div class="progress" style="height: 25px;">
+                                    <div class="progress-bar" role="progressbar" style="width: {{ prediction.confidence }}%;">
+                                        {{ prediction.confidence|floatformat:1 }}%
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted"><small>Analysis Method</small></label>
+                                <p>
+                                    <span class="source-badge">
+                                        <i class="fas fa-cog"></i> {{ prediction.get_model_source_display }}
+                                    </span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <hr style="opacity: 0.3;">
+                        <small class="text-muted">
+                            <i class="far fa-clock"></i> Predicted at: {{ prediction.created_at|date:"M d, Y • H:i A" }}
+                        </small>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Predictions Sidebar -->
+    <div class="col-lg-4">
+        <div class="card shadow-lg sticky-top" style="top: 100px;">
+            <div class="card-header">
+                <i class="fas fa-list"></i> Recent Predictions
+            </div>
+            <div class="card-body" style="max-height: 600px; overflow-y: auto;">
+                {% if predictions %}
+                    <div class="d-grid gap-3">
+                        {% for pred in predictions %}
+                        <div class="prediction-card">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <strong class="flex-grow-1" style="word-break: break-word;">{{ pred.text|truncatewords:12 }}</strong>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <span class="emotion-badge emotion-{{ pred.prediction }}">
+                                    {{ pred.get_prediction_display }}
+                                </span>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small class="text-muted">
+                                    <i class="fas fa-percentage"></i> {{ pred.confidence|floatformat:1 }}%
+                                </small>
+                            </div>
+
+                            <small class="text-muted d-block mt-2">
+                                <span class="source-badge">{{ pred.get_model_source_display }}</span>
+                            </small>
+
+                            <small class="text-muted d-block mt-2">
+                                <i class="far fa-clock"></i> {{ pred.created_at|date:"M d, H:i" }}
+                            </small>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="text-center mt-3">
+                        <a href="{% url 'predictor:history' %}" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-arrow-right"></i> View All History
+                        </a>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-inbox" style="font-size: 3rem; color: var(--light);"></i>
+                        <p class="text-muted mt-3">No predictions yet!</p>
+                        <p class="small text-muted">Make your first prediction above to see results here.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    textarea.form-control {
+        resize: vertical;
+        font-size: 1rem;
+        border: 2px solid var(--light);
+    }
+
+    textarea.form-control:focus {
+        border-color: var(--primary);
+    }
+
+    @media (max-width: 991px) {
+        .card.sticky-top {
+            position: relative;
+            top: auto !important;
+        }
+    }
+</style>
+
+<script>
+    // Character counter
+    document.getElementById('id_text').addEventListener('input', function() {
+        const count = this.value.length;
+        // Optional: Show character count feedback
+    });
+
+    // Auto-submit with Ctrl+Enter
+    document.getElementById('id_text').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && e.ctrlKey) {
+            this.form.submit();
+        }
+    });
+</script>
+{% endblock %}
